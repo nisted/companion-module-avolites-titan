@@ -65,17 +65,22 @@ test('upstream action ids and names are all kept', async () => {
 test('every preset fills every option of its actions and feedbacks', async () => {
 	const m = await made()
 	m.handles = [{ type: 'cueListHandle', legend: 'Act 1', titanId: 7, userNumber: { hashCode: '3', userNumbers: [3] } }]
+	const { playbacksFrom } = await import('../dist/playbacks.js')
+	m.playbacks = playbacksFrom([
+		...m.handles,
+		{ type: 'cueHandle', legend: 'OW SR', titanId: 9, userNumber: { hashCode: 1, userNumbers: [1] }, active: true },
+	])
 	m.updatePresets()
 	const { structure, presets } = m.presets
 	const defaults = allOptionDefaults()
-	const listed = structure.flatMap((s) => s.definitions)
+	const listed = structure.flatMap((s) => s.definitions.flatMap((d) => (typeof d === 'string' ? [d] : d.presets)))
 	assert.ok(listed.includes('cueListGo-7') && listed.includes('cueListBack-7'))
 	assert.ok(listed.includes('common-clear') && listed.includes('desk-blackout-on'))
 	for (const id of listed) {
 		const p = presets[id]
 		assert.ok(p, `${id} exists`)
 		for (const step of p.steps) {
-			for (const a of step.down) {
+			for (const a of [...step.down, ...(step.rotate_left ?? []), ...(step.rotate_right ?? [])]) {
 				for (const key of Object.keys(defaults.actions[a.actionId])) {
 					assert.notEqual(a.options[key], undefined, `${id}: ${a.actionId}.${key} filled`)
 				}
@@ -86,6 +91,27 @@ test('every preset fills every option of its actions and feedbacks', async () =>
 		}
 	}
 	assert.equal(presets['cueListGo-7'].steps[0].down[0].options.un, 3)
+	// rebel.2: per playback legend and level presets, plus the any-playback set
+	for (const id of ['pb-legend-1', 'pb-level-rotary-1', 'pb-level-up-1', 'pb-level-down-1', 'pb-legend-3']) {
+		assert.equal(presets[id].type, 'layered', id)
+	}
+	const rotary = presets['pb-level-rotary-1']
+	assert.equal(rotary.steps[0].rotate_left[0].options.direction, 'down')
+	assert.equal(rotary.steps[0].rotate_right[0].options.direction, 'up')
+	assert.equal(rotary.steps[0].rotate_right[0].options.step, 5)
+	assert.equal(rotary.steps[0].rotate_right[0].options.refire, false)
+	const picture = rotary.elements.find((e) => e.id === 'picture')
+	assert.deepEqual(picture.base64Image, { value: '$(titan:playback_1_picture)', isExpression: true })
+	assert.deepEqual(picture.enabled, { value: "$(titan:playback_1_picture) != ''", isExpression: true })
+	const name = rotary.elements.find((e) => e.id === 'name')
+	assert.equal(name.text, '$(titan:playback_1_legend)')
+	assert.deepEqual(rotary.feedbacks[0].styleOverrides[0].elementId, 'bg')
+	assert.ok(listed.includes('pb-any-rotary') && listed.includes('pb-any-up') && listed.includes('pb-any-down'))
+	const levels = structure.find((s) => s.id === 'playback-levels')
+	assert.deepEqual(
+		levels.definitions.map((g) => g.name),
+		['1: OW SR', '3: Act 1'],
+	)
 	await m.destroy()
 })
 

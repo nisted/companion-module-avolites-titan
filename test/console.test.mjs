@@ -76,6 +76,81 @@ test('connects, reads the state and handles, sets variables and feedbacks, build
 	await titan.close()
 })
 
+test('rebel.2: per-playback variables, active feedback, pictures win over palettes, level steps', async () => {
+	const titan = await startFakeTitan()
+	titan.handles = [
+		{
+			type: 'paletteHandle',
+			legend: '',
+			titanId: 50,
+			userNumber: { hashCode: 17, userNumbers: [17] },
+			icon: titan.icon('palette'),
+		},
+		{
+			type: 'cueHandle',
+			legend: 'Cue 17',
+			titanId: 51,
+			userNumber: { hashCode: 17, userNumbers: [17] },
+			icon: titan.icon('cue17'),
+			active: false,
+		},
+		{
+			type: 'cueHandle',
+			legend: 'OW SR',
+			titanId: 52,
+			userNumber: { hashCode: 1, userNumbers: [1] },
+			icon: null,
+			active: true,
+		},
+		{ type: 'fixtureHandle', legend: 'Spot 1', titanId: 53, userNumber: { hashCode: 1, userNumbers: [1] }, icon: null },
+	]
+	const m = await connected(titan)
+	assert.equal(m.vars.playback_1_legend, 'OW SR')
+	assert.equal(m.vars.playback_1_active, 1)
+	assert.equal(m.vars.playback_17_active, 0)
+	assert.ok(!('playback_53_legend' in m.varDefs), 'fixtures are not playbacks')
+	await until(() => m.vars.playback_17_picture)
+	assert.equal(
+		Buffer.from(m.vars.playback_17_picture, 'base64').toString(),
+		'PNG:/icons/cue17.png',
+		"the playback's picture, not the palette's",
+	)
+	assert.equal(m.vars.playback_1_picture, '')
+	assert.equal(m.feedbacks.playbackActive.callback({ options: { un: 1 } }), true)
+	assert.equal(m.feedbacks.playbackActive.callback({ options: { un: '17' } }), false)
+
+	// going active re-checks the feedback but doesn't rebuild the presets
+	const presetsBefore = m.presets
+	m.checked.length = 0
+	titan.handles[1].active = true
+	await until(() => m.vars.playback_17_active === 1)
+	assert.ok(m.checked.includes('playbackActive'))
+	assert.equal(m.presets, presetsBefore)
+
+	// a new playback adds its variables and presets
+	titan.handles.push({
+		type: 'cueHandle',
+		legend: 'VT',
+		titanId: 54,
+		userNumber: { hashCode: '12', userNumbers: [12] },
+		icon: null,
+		active: false,
+	})
+	await until(() => m.vars.playback_12_legend === 'VT')
+	assert.ok(m.presets.presets['pb-level-rotary-12'])
+
+	await run(m, 'playbackLevelStep', { un: 1, direction: 'up', step: 5, refire: false })
+	await run(m, 'playbackLevelStep', { un: '17', direction: 'Down', step: '10', refire: false })
+	await run(m, 'playbackLevelStep', { un: 1, direction: 'up', step: 0, refire: false })
+	assert.deepEqual(titan.commands, [
+		'script/2/Playbacks/FirePlaybackAtLevel?handle_userNumber=1&level_leveldelta=0.05&alwaysRefire=false',
+		'script/2/Playbacks/FirePlaybackAtLevel?handle_userNumber=17&level_leveldelta=-0.1&alwaysRefire=false',
+	])
+	assert.match(m.logs.at(-1)[1], /Step \(%\) 0 is out of range/)
+	await m.destroy()
+	await titan.close()
+})
+
 test('actions send the same commands as upstream, with values from expressions', async () => {
 	const titan = await startFakeTitan()
 	const m = await connected(titan)

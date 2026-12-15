@@ -137,6 +137,20 @@ export function buildActions(self: ModuleInstance): CompanionActionDefinitions {
 		timecodeAction: a('Timecode control', [fields.TIMECODE_SELECT, fields.TIMECODE_ACTION], async (o) => {
 			await send(`script/2/Timecode/${choice(o, fields.TIMECODE_SELECT)}/${choice(o, fields.TIMECODE_ACTION)}`)
 		}),
+		playbackLevelStep: a(
+			'Playback level up/down (Rebel)',
+			[fields.USERNUMBER, fields.STEP_DIRECTION, fields.STEP_PERCENT, fields.STEP_REFIRE],
+			async (o) => {
+				const un = userNumber(o)
+				const step = num(o, 'step', 'Step (%)', 1, 100) / 100
+				const delta = choice(o, fields.STEP_DIRECTION) === 'down' ? -step : step
+				const refire = bool(o, 'refire', 'Always Refire')
+				await send(
+					`script/2/Playbacks/FirePlaybackAtLevel?handle_userNumber=${un}&level_leveldelta=${delta}&alwaysRefire=${refire}`,
+				)
+			},
+			"Moves a playback's level up or down by a step from wherever it is now. Titan does the sum, so it stays in step with the desk even if the fader is moved there.",
+		),
 		connectionSetSettings: {
 			name: 'Set connection settings',
 			description:

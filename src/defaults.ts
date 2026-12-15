@@ -14,7 +14,10 @@ export function allOptionDefaults(): {
 	const quiet = new Proxy({}, { get: () => () => undefined }) as unknown as ModuleInstance
 	const actions: Record<string, Record<string, JsonValue>> = {}
 	for (const [id, def] of Object.entries(buildActions(quiet))) actions[id] = optionDefaults(def ? def.options : [])
-	const feedbacks: Record<string, Record<string, JsonValue>> = { image: optionDefaults([USERNUMBER]) }
+	const feedbacks: Record<string, Record<string, JsonValue>> = {
+		image: optionDefaults([USERNUMBER]),
+		playbackActive: optionDefaults([USERNUMBER]),
+	}
 	for (const id of Object.keys(booleanProperties)) feedbacks[id] = { active: true }
 	return { actions, feedbacks }
 }

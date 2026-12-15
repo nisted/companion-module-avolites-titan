@@ -4,6 +4,7 @@ export interface Handle {
 	titanId: number
 	userNumber: HandleUserNumber
 	icon?: string | null
+	active?: boolean
 }
 
 export interface HandleUserNumber {

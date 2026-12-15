@@ -38,6 +38,18 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 				self.state[id as keyof typeof self.state] === wanted(feedback.options.active ?? true),
 		}
 	}
+	states.playbackActive = {
+		type: 'boolean',
+		name: 'Playback active (Rebel)',
+		description:
+			'On while the playback with this user number is active on the console. Updates every time the module checks the console (every 5 seconds by default).',
+		defaultStyle: { color: combineRgb(255, 255, 255), bgcolor: combineRgb(102, 51, 153) },
+		options: [USERNUMBER],
+		callback: (feedback) => {
+			const un = str(feedback.options.un)
+			return self.connected && self.playbacks.some((p) => p.un === un && p.active)
+		},
+	}
 	self.setFeedbackDefinitions({
 		...states,
 		image: {

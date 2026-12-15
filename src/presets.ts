@@ -4,14 +4,100 @@ import {
 	type CompanionButtonStyleProps,
 	type CompanionPresetDefinitions,
 	type CompanionPresetSection,
+	type CompanionPresetGroup,
 	type JsonValue,
+	type SomeButtonGraphicsElement,
+	type SomePresetLayeredFeedbackEntry,
 } from '@companion-module/base'
 import { buildActions } from './actions.js'
 import { optionDefaults } from './options.js'
+import { playbackVar, type Playback } from './playbacks.js'
 
 const white = combineRgb(255, 255, 255)
 const black = combineRgb(0, 0, 0)
 const red = combineRgb(180, 0, 0)
+const purple = combineRgb(102, 51, 153)
+
+// The connection label in a preset's variables is replaced by Companion with this connection's own label
+const v = (id: string): string => `$(titan:${id})`
+const expr = (value: string): { value: string; isExpression: true } => ({ value, isExpression: true })
+
+/**
+ * A button face showing the playback's picture if the console has one, otherwise its name, with a small label
+ * along the bottom. The background turns purple while the playback is active.
+ */
+function face(
+	p: Playback,
+	label: string,
+): { elements: SomeButtonGraphicsElement[]; feedbacks: SomePresetLayeredFeedbackEntry<TitanTypes>[] } {
+	const picture = v(playbackVar.picture(p.key))
+	const top = label ? 75 : 100
+	const elements: SomeButtonGraphicsElement[] = [
+		{
+			type: 'box',
+			id: 'bg',
+			name: 'Background (purple while active)',
+			x: 0,
+			y: 0,
+			width: 100,
+			height: 100,
+			color: black,
+		},
+		{
+			type: 'image',
+			id: 'picture',
+			name: 'Picture from Titan',
+			x: 0,
+			y: 0,
+			width: 100,
+			height: top,
+			fillMode: 'fit',
+			base64Image: expr(picture),
+			enabled: expr(`${picture} != ''`),
+		},
+		{
+			type: 'text',
+			id: 'name',
+			name: 'Name from Titan (when there is no picture)',
+			x: 0,
+			y: 0,
+			width: 100,
+			height: top,
+			text: v(playbackVar.legend(p.key)),
+			fontsizeAllowShrink: true,
+			color: white,
+			halign: 'center',
+			valign: 'center',
+			enabled: expr(`${picture} == ''`),
+		},
+	]
+	if (label) {
+		elements.push({
+			type: 'text',
+			id: 'label',
+			name: 'Label',
+			x: 0,
+			y: 75,
+			width: 100,
+			height: 25,
+			text: label,
+			fontsizeAllowShrink: true,
+			color: white,
+			halign: 'center',
+			valign: 'center',
+		})
+	}
+	return {
+		elements,
+		feedbacks: [
+			{
+				feedbackId: 'playbackActive',
+				options: { un: Number(p.un) },
+				styleOverrides: [{ elementId: 'bg', elementProperty: 'color', override: purple }],
+			},
+		],
+	}
+}
 
 type PresetFeedback = {
 	feedbackId: string
@@ -119,6 +205,102 @@ export function UpdatePresets(self: ModuleInstance): void {
 	}
 	add('cuelist-go', 'CueList GO', go)
 	add('cuelist-back', 'CueList BACK', back)
+
+	// Rebel (rebel.2): per playback, from the console's handles. Picture if the console has one, else the name.
+	const stepOptions = (un: JsonValue, direction: 'up' | 'down'): Record<string, JsonValue> =>
+		filled('playbackLevelStep', { un, direction })
+	const legends: string[] = []
+	const levelGroups: CompanionPresetGroup<TitanTypes>[] = []
+	for (const p of self.playbacks) {
+		const un = Number(p.un)
+		const title = `${p.un}: ${p.legend || 'Playback'}`
+		const legendId = `pb-legend-${p.key}`
+		presets[legendId] = {
+			type: 'layered',
+			name: `${title} (picture or name)`,
+			...face(p, ''),
+			steps: [{ down: [], up: [] }],
+		}
+		legends.push(legendId)
+		const ids = {
+			rotary: `pb-level-rotary-${p.key}`,
+			up: `pb-level-up-${p.key}`,
+			down: `pb-level-down-${p.key}`,
+		}
+		presets[ids.rotary] = {
+			type: 'layered',
+			name: `${title} level, rotary -5% / +5%`,
+			...face(p, '-5% | +5%'),
+			steps: [
+				{
+					down: [],
+					up: [],
+					rotate_left: [{ actionId: 'playbackLevelStep', options: stepOptions(un, 'down') }],
+					rotate_right: [{ actionId: 'playbackLevelStep', options: stepOptions(un, 'up') }],
+				},
+			],
+		}
+		presets[ids.up] = {
+			type: 'layered',
+			name: `${title} +5%`,
+			...face(p, '+5%'),
+			steps: [{ down: [{ actionId: 'playbackLevelStep', options: stepOptions(un, 'up') }], up: [] }],
+		}
+		presets[ids.down] = {
+			type: 'layered',
+			name: `${title} -5%`,
+			...face(p, '-5%'),
+			steps: [{ down: [{ actionId: 'playbackLevelStep', options: stepOptions(un, 'down') }], up: [] }],
+		}
+		levelGroups.push({ id: `pb-${p.key}`, type: 'simple', name: title, presets: [ids.rotary, ids.up, ids.down] })
+	}
+	if (legends.length > 0) {
+		sections.push({ id: 'playback-legends', name: 'Playback legends (Rebel)', definitions: legends })
+		sections.push({ id: 'playback-levels', name: 'Playback levels (Rebel)', definitions: levelGroups })
+	}
+
+	// Rebel (rebel.2): the same for any playback, with User number 1 to change
+	const anyIds = { rotary: 'pb-any-rotary', up: 'pb-any-up', down: 'pb-any-down' }
+	const simpleStyle = (text: string): CompanionButtonStyleProps => ({
+		text,
+		size: 'auto',
+		color: white,
+		bgcolor: black,
+	})
+	presets[anyIds.rotary] = {
+		type: 'simple',
+		name: 'Playback level, rotary -5% / +5%',
+		style: simpleStyle('PB 1\n-5% | +5%'),
+		steps: [
+			{
+				down: [],
+				up: [],
+				rotate_left: [{ actionId: 'playbackLevelStep', options: stepOptions(1, 'down') }],
+				rotate_right: [{ actionId: 'playbackLevelStep', options: stepOptions(1, 'up') }],
+			},
+		],
+		feedbacks: [{ feedbackId: 'playbackActive', options: { un: 1 }, style: { bgcolor: purple, color: white } }],
+	}
+	presets[anyIds.up] = {
+		type: 'simple',
+		name: 'Playback level +5%',
+		style: simpleStyle('PB 1\n+5%'),
+		steps: [{ down: [{ actionId: 'playbackLevelStep', options: stepOptions(1, 'up') }], up: [] }],
+		feedbacks: [{ feedbackId: 'playbackActive', options: { un: 1 }, style: { bgcolor: purple, color: white } }],
+	}
+	presets[anyIds.down] = {
+		type: 'simple',
+		name: 'Playback level -5%',
+		style: simpleStyle('PB 1\n-5%'),
+		steps: [{ down: [{ actionId: 'playbackLevelStep', options: stepOptions(1, 'down') }], up: [] }],
+		feedbacks: [{ feedbackId: 'playbackActive', options: { un: 1 }, style: { bgcolor: purple, color: white } }],
+	}
+	sections.push({
+		id: 'playback-levels-any',
+		name: 'Playback levels, any playback (Rebel)',
+		description: 'Change User number 1 in each action and feedback to your playback.',
+		definitions: [anyIds.rotary, anyIds.up, anyIds.down],
+	})
 
 	self.setPresetDefinitions(sections, presets)
 }

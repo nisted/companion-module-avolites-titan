@@ -55,7 +55,7 @@ The variable `host` shows the IP the module is using.
 Titan's WebAPI doesn't tell Companion when something changes, so the module asks. Every few seconds (5 by default, 1 to 60, set on the connection page) it reads:
 
 - desk blackout, programmer blind mode and fixture highlight (the feedbacks and variables of the same names)
-- the list of handles, which builds the CueList GO and BACK presets
+- the list of handles, which gives each playback's name and whether it is active, and builds the playback and CueList presets
 - each handle's picture, for the **Get image legend of playback** feedback
 
 Lower numbers make feedbacks react sooner but mean more traffic to the console. **Give up on a request after** (5 seconds by default, 1 to 30) is how long the module waits for Titan before treating a request as failed.
@@ -64,9 +64,39 @@ Lower numbers make feedbacks react sooner but mean more traffic to the console. 
 
 - **Common console controls**: clear, locate, intensity full and zero, next and previous fixture, highlight, blind, live, autosave
 - **Desk (Rebel)**: blackout on and off, grand master 100% and 0%, release all playbacks, release all timelines, DMX freeze and run
-- **CueList GO** and **CueList BACK**: one button per cue list on the console, made from Titan's handles once the module is connected
+- **Playback legends (Rebel)**: one button per playback on the console, showing its picture from Titan if it has one, otherwise its name. The background goes purple while the playback is active.
+- **Playback levels (Rebel)**: for each playback, a rotary button (turn left -5%, right +5%) and a +5% and a -5% button, with the same picture or name and purple-while-active look
+- **Playback levels, any playback (Rebel)**: the rotary and +/- buttons with User number 1, to point at any playback yourself
+- **CueList GO** and **CueList BACK**: one button per cue list handle on the console
 
-Every preset fills in every option, so nothing is skipped by Companion.
+The playback presets are made from the playbacks the console reports once the module is connected, and update when playbacks are added, renamed or given a picture. Every preset fills in every option, so nothing is skipped by Companion.
+
+### Playback level up/down
+
+**Playback level up/down (Rebel)** moves a playback's level by a step (5% by default) from wherever it is now. Titan does the sum, so it stays in step with the desk even if someone moves the fader there. Titan's WebAPI can't report a playback's level, so this is the way to nudge one.
+
+**Always Refire** is off by default here, so stepping only changes the level and doesn't restart the playback's LTP values.
+
+### Playback names, pictures and on/off
+
+For every playback on the console (cue lists, cues and chases) the module makes variables named by user number, for example for user number 1:
+
+- `playback_1_legend`: the name on the console, such as OW SR
+- `playback_1_active`: 1 while the playback is active, 0 when not
+- `playback_1_picture`: the playback's picture as base64 PNG, blank if it has none
+
+A user number with a decimal point uses an underscore, so 2.5 becomes `playback_2_5_legend`.
+
+The **Playback active (Rebel)** feedback is on while a playback is active. Titan's WebAPI reports whether a playback is active, but not its level.
+
+### Pictures on Companion 5
+
+The playback presets show Titan's pictures for you. To show one on a button of your own, either:
+
+- add an **Image** element in the button's Style tab and set its image to the expression `$(titan:playback_17_picture)` (with your connection's name and user number), or
+- use the **Get image legend of playback** feedback, add an **Image** element to the button, then on the feedback add a style override **Image → Image** with the value **PNG**. Without an Image element and that override, Companion 5 has nowhere to put the picture and the feedback shows nothing.
+
+When a palette or group has the same user number as a playback, the playback's picture is the one used.
 
 ### Action recorder
 
@@ -82,6 +112,7 @@ In **Cuelist set next cue**, the **Cue number** field accepts a number or a Comp
 - `software_version`: Titan's software version
 - `host`: the console IP in use
 - `blackout`, `blind`, `highlight`: 1, 0, or unknown when the console doesn't report it
+- `playback_<user number>_legend`, `_active` and `_picture`: see **Playback names, pictures and on/off**
 
 ### Moving from the official module
 

@@ -14,6 +14,7 @@ import { UpdatePresets } from './presets.js'
 import { TitanClient } from './api/client.js'
 import { booleanProperties, readBoolean, type BooleanState } from './state.js'
 import { applyConnectionPage, consoleHost, fillConfig, numberSetting } from './settings.js'
+import { isPlayback, playbacksFrom, playbackVar, type Playback } from './playbacks.js'
 
 export interface TitanTypes extends InstanceTypes {
 	config: ModuleConfig
@@ -33,6 +34,7 @@ function connectionKey(config: ModuleConfig): string {
 export class ModuleInstance extends InstanceBase<TitanTypes> {
 	config: ModuleConfig = {}
 	handles: Handle[] = []
+	playbacks: Playback[] = []
 	imageList: Record<string, string> = {}
 	state: BooleanState = {}
 	connected = false
@@ -136,12 +138,19 @@ export class ModuleInstance extends InstanceBase<TitanTypes> {
 			const v = this.state[key]
 			values[key] = v === undefined ? 'unknown' : v ? 1 : 0
 		}
+		for (const p of this.playbacks) {
+			values[playbackVar.legend(p.key)] = p.legend
+			values[playbackVar.active(p.key)] = p.active ? 1 : 0
+			values[playbackVar.picture(p.key)] = this.imageList[p.un] ?? ''
+		}
 		const changed: CompanionVariableValues = {}
 		for (const [k, v] of Object.entries(values)) if (this.lastVariables[k] !== v) changed[k] = v
 		if (Object.keys(changed).length === 0) return
 		this.lastVariables = { ...this.lastVariables, ...changed }
 		this.setVariableValues(changed)
-		const feedbacks = Object.keys(booleanProperties).filter((k) => k in changed || 'connected' in changed)
+		const feedbacks: string[] = Object.keys(booleanProperties).filter((k) => k in changed || 'connected' in changed)
+		if ('connected' in changed || Object.keys(changed).some((k) => /^playback_.+_active$/.test(k)))
+			feedbacks.push('playbackActive')
 		if (feedbacks.length > 0) this.checkFeedbacks(...(feedbacks as [string, ...string[]]))
 	}
 
@@ -174,8 +183,12 @@ export class ModuleInstance extends InstanceBase<TitanTypes> {
 		this.imageList = {}
 		const hadHandles = this.handles.length > 0
 		this.handles = []
+		this.playbacks = []
 		this.icons.clear()
-		if (hadHandles) this.updatePresets()
+		if (hadHandles) {
+			this.updateVariableDefinitions()
+			this.updatePresets()
+		}
 		this.publishState()
 		this.checkFeedbacks('image')
 	}
@@ -230,18 +243,25 @@ export class ModuleInstance extends InstanceBase<TitanTypes> {
 				}
 			}
 			if (this.client !== client) return
-			const handlesChanged = JSON.stringify(this.handles) !== JSON.stringify(handles)
+			const playbacks = playbacksFrom(handles)
+			const shape = (list: Playback[]): string => JSON.stringify(list.map((p) => [p.un, p.legend, !!p.icon, p.titanId]))
+			const playbacksChanged = shape(playbacks) !== shape(this.playbacks)
 			this.handles = handles
+			this.playbacks = playbacks
+			if (playbacksChanged) this.updateVariableDefinitions()
 			this.recordChanges(state)
 			this.state = state
 			this.softwareVersion = typeof version === 'string' || typeof version === 'number' ? String(version) : ''
 			this.connected = true
-			if (handlesChanged) this.updatePresets()
+			// Presets only change when the playbacks' numbers, names or pictures do, not when one goes active
+			if (playbacksChanged) this.updatePresets()
 			this.updateStatus(InstanceStatus.Ok)
 			this.publishState()
 			const images: Record<string, string> = {}
 			const icons = new Map<string, { data: string; expires: number }>()
-			for (const handle of handles) {
+			// Playbacks last, so a palette or group with the same user number can't take a playback's picture
+			const ordered = [...handles.filter((h) => !isPlayback(h)), ...handles.filter((h) => isPlayback(h))]
+			for (const handle of ordered) {
 				if (typeof handle.icon !== 'string' || !handle.icon) continue
 				try {
 					let icon = icons.get(handle.icon) ?? this.icons.get(handle.icon)
@@ -257,7 +277,10 @@ export class ModuleInstance extends InstanceBase<TitanTypes> {
 			this.icons = icons
 			const imagesChanged = JSON.stringify(images) !== JSON.stringify(this.imageList)
 			this.imageList = images
-			if (imagesChanged) this.checkFeedbacks('image')
+			if (imagesChanged) {
+				this.checkFeedbacks('image')
+				this.publishState()
+			}
 		} catch (error) {
 			if (this.client !== client) return
 			this.invalidate()

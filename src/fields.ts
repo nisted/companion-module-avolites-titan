@@ -241,3 +241,39 @@ export const TIMECODE_SOURCE: CompanionInputFieldDropdown = checked({
 		'Where the timecode player takes its time from: Internal, MIDI, Winamp, Clock (system clock) or SMPTE. Default: Internal. As an expression: Internal, UsbExpert, Winamp, System or Smpte.' +
 		exprNote,
 })
+
+// Rebel (rebel.2): relative level steps
+export const STEP_DIRECTION: CompanionInputFieldDropdown = checked({
+	type: 'dropdown',
+	label: 'Direction',
+	id: 'direction',
+	default: 'up',
+	choices: [
+		{ label: 'Up', id: 'up' },
+		{ label: 'Down', id: 'down' },
+	],
+	tooltip:
+		'Up raises the playback level by the step; Down lowers it. Default: Up. As an expression: up or down.' + exprNote,
+})
+
+export const STEP_PERCENT: CompanionInputFieldNumber = checked({
+	type: 'number',
+	label: 'Step (%)',
+	id: 'step',
+	default: 5,
+	min: 1,
+	max: 100,
+	tooltip:
+		'How far each press moves the level, in percent of full, 1 to 100. Titan adds it to wherever the playback is now, so it follows the desk. Default: 5.' +
+		exprNote,
+})
+
+export const STEP_REFIRE: CompanionInputFieldCheckbox = checked({
+	type: 'checkbox',
+	label: 'Always Refire',
+	id: 'refire',
+	default: false,
+	tooltip:
+		'When ticked, the playback is fired again on every step (restarting its LTP values). Default: unticked, so stepping only changes the level.' +
+		exprNote,
+})
