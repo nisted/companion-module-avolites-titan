@@ -11,7 +11,7 @@ import { UpdateActions } from './actions.js'
 import { UpdateFeedbacks } from './feedbacks.js'
 import { type Handle } from './Interfaces/Handle.js'
 import { UpdatePresets } from './presets.js'
-import { TitanClient } from './api/client.js'
+import { TitanClient, TitanRefused } from './api/client.js'
 import { booleanProperties, readBoolean, type BooleanState } from './state.js'
 import { applyConnectionPage, consoleHost, fillConfig, numberSetting } from './settings.js'
 import { isPlayback, playbacksFrom, playbackVar, type Playback } from './playbacks.js'
@@ -203,11 +203,16 @@ export class ModuleInstance extends InstanceBase<TitanTypes> {
 			await client.commands(paths)
 			return this.client === client
 		} catch (error) {
-			if (this.client === client) {
-				this.log('error', error instanceof Error ? error.message : String(error))
-				this.invalidate()
-				this.updateStatus(InstanceStatus.ConnectionFailure, 'Command failed; see log')
+			if (this.client !== client) return false
+			if (error instanceof TitanRefused) {
+				// Titan answered, so the connection is fine: only this command was refused (rebel.3)
+				const which = paths.length === 1 ? paths[0] : paths.join(' then ')
+				this.log('warn', `Titan refused a command (${which}): ${error.message}`)
+				return false
 			}
+			this.log('error', error instanceof Error ? error.message : String(error))
+			this.invalidate()
+			this.updateStatus(InstanceStatus.ConnectionFailure, 'Command failed; see log')
 			return false
 		}
 	}

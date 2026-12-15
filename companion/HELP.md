@@ -28,6 +28,8 @@ Every option on every action and feedback has Companion's expression switch (the
 
 The module checks what an expression gives before sending anything to Titan. If a value doesn't fit (a level of 150, a user number of 0, a dropdown value that isn't one of its choices), the action is skipped and Companion's log says which field and why. Nothing half-right gets sent to the desk.
 
+If Titan itself refuses a command, Companion's log shows Titan's reason and the connection stays up; only a failed check of the console counts as a lost connection.
+
 Text fields that already took variables (Cue number, Handle, Titan attribute ID and so on) still do, without switching to an expression.
 
 ### Changing the connection from a button, a trigger or a variable

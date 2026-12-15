@@ -146,7 +146,7 @@ export function buildActions(self: ModuleInstance): CompanionActionDefinitions {
 				const delta = choice(o, fields.STEP_DIRECTION) === 'down' ? -step : step
 				const refire = bool(o, 'refire', 'Always Refire')
 				await send(
-					`script/2/Playbacks/FirePlaybackAtLevel?handle_userNumber=${un}&level_leveldelta=${delta}&alwaysRefire=${refire}`,
+					`script/2/Playbacks/FirePlaybackAtLevel?handle_userNumber=${un}&level_levelDelta=${delta}&alwaysRefire=${refire}`,
 				)
 			},
 			"Moves a playback's level up or down by a step from wherever it is now. Titan does the sum, so it stays in step with the desk even if the fader is moved there.",

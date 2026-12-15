@@ -143,8 +143,8 @@ test('rebel.2: per-playback variables, active feedback, pictures win over palett
 	await run(m, 'playbackLevelStep', { un: '17', direction: 'Down', step: '10', refire: false })
 	await run(m, 'playbackLevelStep', { un: 1, direction: 'up', step: 0, refire: false })
 	assert.deepEqual(titan.commands, [
-		'script/2/Playbacks/FirePlaybackAtLevel?handle_userNumber=1&level_leveldelta=0.05&alwaysRefire=false',
-		'script/2/Playbacks/FirePlaybackAtLevel?handle_userNumber=17&level_leveldelta=-0.1&alwaysRefire=false',
+		'script/2/Playbacks/FirePlaybackAtLevel?handle_userNumber=1&level_levelDelta=0.05&alwaysRefire=false',
+		'script/2/Playbacks/FirePlaybackAtLevel?handle_userNumber=17&level_levelDelta=-0.1&alwaysRefire=false',
 	])
 	assert.match(m.logs.at(-1)[1], /Step \(%\) 0 is out of range/)
 	await m.destroy()
@@ -253,6 +253,29 @@ test('network tickboxes act like radio buttons; network + last number makes the 
 	syncNetTicks(none, nets)
 	assert.equal(none.net, 'none')
 	assert.equal(consoleHost(none), '')
+})
+
+test('rebel.3: a command Titan refuses is logged with its reason and the connection stays up', async () => {
+	const titan = await startFakeTitan()
+	const m = await connected(titan)
+	titan.refuseCommands = true
+	m.logs.length = 0
+	await run(m, 'playbackLevelStep', { un: 1, direction: 'up', step: 5, refire: false })
+	await run(m, 'blackoutDesk', { bo: 'true' })
+	assert.equal(m.status.s, 'ok')
+	assert.equal(m.connected, true)
+	assert.equal(m.vars.connected, 1)
+	const warns = m.logs.filter(([l]) => l === 'warn').map(([, t]) => t)
+	assert.equal(warns.length, 2)
+	assert.match(
+		warns[0],
+		/Titan refused a command \(script\/2\/Playbacks\/FirePlaybackAtLevel\?handle_userNumber=1&level_levelDelta=0.05&alwaysRefire=false\): Titan HTTP 500: Error: Object of type 'System.Boolean'/,
+	)
+	titan.refuseCommands = false
+	await run(m, 'blackoutDesk', { bo: 'false' })
+	assert.deepEqual(titan.commands, ['script/2/Masters/BlackOutDesk?deskBlackOutState=false'])
+	await m.destroy()
+	await titan.close()
 })
 
 test('a failed poll shows connection failure, then recovers', async () => {

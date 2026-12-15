@@ -1,3 +1,14 @@
+/** Titan answered, but refused the request (HTTP error). The console is still reachable. */
+export class TitanRefused extends Error {
+	constructor(
+		readonly status: number,
+		readonly reason: string,
+	) {
+		super(`Titan HTTP ${status}${reason ? `: ${reason}` : ''}`)
+		this.name = 'TitanRefused'
+	}
+}
+
 export class TitanClient {
 	private readonly controller = new AbortController()
 	private queue: Promise<unknown> = Promise.resolve()
@@ -27,8 +38,14 @@ export class TitanClient {
 				signal: request.signal,
 			})
 			if (!response.ok) {
-				await response.body?.cancel()
-				throw new Error(`Titan HTTP ${response.status}`)
+				// Keep Titan's own reason (it sends one, e.g. "Error: Object of type ... cannot be converted")
+				let reason = ''
+				try {
+					reason = (await response.text()).replace(/^"|"$/g, '').trim().slice(0, 300)
+				} catch {
+					// no reason given
+				}
+				throw new TitanRefused(response.status, reason)
 			}
 			return await consume(response)
 		} finally {

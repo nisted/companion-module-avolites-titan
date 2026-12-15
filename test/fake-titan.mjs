@@ -39,6 +39,15 @@ export async function startFakeTitan() {
 			return send(404, 'unknown')
 		}
 		if (path.startsWith('script/2/')) {
+			if (url.searchParams.has('level_leveldelta') || titan.refuseCommands) {
+				// as the real Titan 15.1 does for a misspelt level parameter
+				return send(
+					500,
+					JSON.stringify(
+						"Error: Object of type 'System.Boolean' cannot be converted to type 'Avolites.Menus.Maths.LevelAdjust'.",
+					),
+				)
+			}
 			titan.commands.push(decodeURIComponent(path + url.search))
 			return send(200, 'true', 'text/plain')
 		}
