@@ -1,4 +1,10 @@
-import { InstanceBase, InstanceStatus, type SomeCompanionConfigField } from '@companion-module/base'
+import {
+	InstanceBase,
+	InstanceStatus,
+	type CompanionVariableValues,
+	type InstanceTypes,
+	type SomeCompanionConfigField,
+} from '@companion-module/base'
 import { GetConfigFields, type ModuleConfig } from './config.js'
 import { UpdateVariableDefinitions } from './variables.js'
 import { UpdateActions } from './actions.js'
@@ -7,81 +13,72 @@ import { type Handle } from './Interfaces/Handle.js'
 import { UpdatePresets } from './presets.js'
 import { TitanClient } from './api/client.js'
 import { booleanProperties, readBoolean, type BooleanState } from './state.js'
+import { applyConnectionPage, consoleHost, fillConfig, numberSetting } from './settings.js'
 
-export class ModuleInstance extends InstanceBase<ModuleConfig> {
-	config!: ModuleConfig
+export interface TitanTypes extends InstanceTypes {
+	config: ModuleConfig
+	secrets: undefined
+}
+
+/** The settings that need a fresh connection when they change */
+function connectionKey(config: ModuleConfig): string {
+	return JSON.stringify([
+		consoleHost(config),
+		numberSetting(config, 'port'),
+		numberSetting(config, 'timeout'),
+		numberSetting(config, 'poll_interval'),
+	])
+}
+
+export class ModuleInstance extends InstanceBase<TitanTypes> {
+	config: ModuleConfig = {}
 	handles: Handle[] = []
 	imageList: Record<string, string> = {}
 	state: BooleanState = {}
 	connected = false
 	softwareVersion = ''
 	pollInterval: NodeJS.Timeout | null = null
+	recording = false
 	private client?: TitanClient
 	private icons = new Map<string, { data: string; expires: number }>()
+	private lastVariables: CompanionVariableValues = {}
+	private lastState: BooleanState = {}
+	private lastKey = ''
 
 	async init(config: ModuleConfig): Promise<void> {
+		const next = { ...config }
+		// An upgraded or brand new connection can arrive with gaps; fill them and save them back, or Companion greys out Save
+		if (fillConfig(next)) this.saveConfig(next)
+		this.config = next
 		this.updateActions()
 		this.updateFeedbacks()
 		this.updateVariableDefinitions()
-		await this.configUpdated(config)
+		this.updatePresets()
+		this.publishState()
+		this.connect()
 	}
 
 	async destroy(): Promise<void> {
 		this.stop()
 	}
 
-	private stop(): void {
-		if (this.pollInterval) clearTimeout(this.pollInterval)
-		this.pollInterval = null
-		this.client?.abort()
-		this.client = undefined
-	}
-
-	private publishState(): void {
-		this.setVariableValues({
-			connected: this.connected ? 1 : 0,
-			software_version: this.softwareVersion,
-			...Object.fromEntries(
-				Object.keys(booleanProperties).map((key) => [
-					key,
-					this.state[key as keyof BooleanState] === undefined
-						? 'unknown'
-						: this.state[key as keyof BooleanState]
-							? 1
-							: 0,
-				]),
-			),
-		})
-		this.checkFeedbacks()
-	}
-
-	private invalidate(): void {
-		this.connected = false
-		this.state = {}
-		this.softwareVersion = ''
-		this.imageList = {}
-		this.handles = []
-		this.icons.clear()
-		this.updatePresets()
-		this.publishState()
-	}
-
 	async configUpdated(config: ModuleConfig): Promise<void> {
-		this.stop()
-		this.config = config
-		this.invalidate()
-		if (!config.host?.trim()) {
-			this.updateStatus(InstanceStatus.BadConfig, 'Enter a target IP address')
-			return
-		}
-		const client = new TitanClient(config.host.trim(), config.port)
-		this.client = client
-		this.updateStatus(InstanceStatus.Connecting)
-		await this.refresh(client)
+		const next = { ...config }
+		const filled = fillConfig(next)
+		const fromPage = applyConnectionPage(this.config, next)
+		await this.useConfig(next, filled || fromPage)
+	}
+
+	/** Start using a config (from the connection page or the Set connection settings action) */
+	async useConfig(next: ModuleConfig, save: boolean): Promise<void> {
+		if (save) this.saveConfig(next)
+		const reconnect = connectionKey(next) !== this.lastKey
+		this.config = next
+		if (reconnect) this.connect()
 	}
 
 	getConfigFields(): SomeCompanionConfigField[] {
-		return GetConfigFields()
+		return GetConfigFields(this.config)
 	}
 	updateActions(): void {
 		UpdateActions(this)
@@ -96,9 +93,99 @@ export class ModuleInstance extends InstanceBase<ModuleConfig> {
 		UpdateVariableDefinitions(this)
 	}
 
+	/** Companion's action recorder: console changes the module can see are recorded as actions */
+	handleStartStopRecordActions(isRecording: boolean): void {
+		this.recording = isRecording
+		this.lastState = { ...this.state }
+	}
+
+	private stop(): void {
+		if (this.pollInterval) clearTimeout(this.pollInterval)
+		this.pollInterval = null
+		this.client?.abort()
+		this.client = undefined
+	}
+
+	private connect(): void {
+		this.stop()
+		this.lastKey = connectionKey(this.config)
+		this.invalidate()
+		const host = consoleHost(this.config)
+		if (!host) {
+			this.updateStatus(InstanceStatus.BadConfig, 'Enter a target IP address')
+			return
+		}
+		const client = new TitanClient(
+			host,
+			numberSetting(this.config, 'port'),
+			numberSetting(this.config, 'timeout') * 1000,
+		)
+		this.client = client
+		this.updateStatus(InstanceStatus.Connecting)
+		void this.refresh(client)
+	}
+
+	/** Send only the variables that changed, and re-check only the feedbacks whose state changed */
+	private publishState(): void {
+		const values: CompanionVariableValues = {
+			connected: this.connected ? 1 : 0,
+			software_version: this.softwareVersion,
+			host: consoleHost(this.config),
+		}
+		for (const key of Object.keys(booleanProperties) as (keyof BooleanState)[]) {
+			const v = this.state[key]
+			values[key] = v === undefined ? 'unknown' : v ? 1 : 0
+		}
+		const changed: CompanionVariableValues = {}
+		for (const [k, v] of Object.entries(values)) if (this.lastVariables[k] !== v) changed[k] = v
+		if (Object.keys(changed).length === 0) return
+		this.lastVariables = { ...this.lastVariables, ...changed }
+		this.setVariableValues(changed)
+		const feedbacks = Object.keys(booleanProperties).filter((k) => k in changed || 'connected' in changed)
+		if (feedbacks.length > 0) this.checkFeedbacks(...(feedbacks as [string, ...string[]]))
+	}
+
+	/** While Companion is recording, turn console changes into actions */
+	private recordChanges(state: BooleanState): void {
+		if (!this.recording) return
+		const was = this.lastState
+		if (state.blackout !== undefined && was.blackout !== undefined && state.blackout !== was.blackout) {
+			this.recordAction({ actionId: 'blackoutDesk', options: { bo: state.blackout ? 'true' : 'false' } }, 'blackout')
+		}
+		if (state.blind !== undefined && was.blind !== undefined && state.blind !== was.blind) {
+			this.recordAction(
+				{
+					actionId: 'programmerBlind',
+					options: { enabled: state.blind, setChangesLive: false, fade: 0, overlap: 100 },
+				},
+				'blind',
+			)
+		}
+		if (state.highlight !== undefined && was.highlight !== undefined && state.highlight !== was.highlight) {
+			this.recordAction({ actionId: 'fixtureHighlight', options: {} })
+		}
+		this.lastState = { ...state }
+	}
+
+	private invalidate(): void {
+		this.connected = false
+		this.state = {}
+		this.softwareVersion = ''
+		this.imageList = {}
+		const hadHandles = this.handles.length > 0
+		this.handles = []
+		this.icons.clear()
+		if (hadHandles) this.updatePresets()
+		this.publishState()
+		this.checkFeedbacks('image')
+	}
+
 	async sendCommands(paths: string[]): Promise<boolean> {
 		const client = this.client
-		if (!client) return false
+		if (!client) {
+			this.log('warn', 'Not connected to Titan (no target IP), so nothing was sent')
+			return false
+		}
 		try {
 			await client.commands(paths)
 			return this.client === client
@@ -145,6 +232,7 @@ export class ModuleInstance extends InstanceBase<ModuleConfig> {
 			if (this.client !== client) return
 			const handlesChanged = JSON.stringify(this.handles) !== JSON.stringify(handles)
 			this.handles = handles
+			this.recordChanges(state)
 			this.state = state
 			this.softwareVersion = typeof version === 'string' || typeof version === 'number' ? String(version) : ''
 			this.connected = true
@@ -167,8 +255,9 @@ export class ModuleInstance extends InstanceBase<ModuleConfig> {
 			}
 			if (this.client !== client) return
 			this.icons = icons
+			const imagesChanged = JSON.stringify(images) !== JSON.stringify(this.imageList)
 			this.imageList = images
-			this.checkFeedbacks('image')
+			if (imagesChanged) this.checkFeedbacks('image')
 		} catch (error) {
 			if (this.client !== client) return
 			this.invalidate()
@@ -176,9 +265,12 @@ export class ModuleInstance extends InstanceBase<ModuleConfig> {
 		} finally {
 			if (this.client === client) {
 				// Schedule after completion so slow requests cannot overlap the next poll.
-				this.pollInterval = setTimeout(() => {
-					void this.refresh(client)
-				}, 5000)
+				this.pollInterval = setTimeout(
+					() => {
+						void this.refresh(client)
+					},
+					numberSetting(this.config, 'poll_interval') * 1000,
+				)
 			}
 		}
 	}

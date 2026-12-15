@@ -3,8 +3,9 @@ import type {
 	CompanionOptionValues,
 	SomeCompanionActionInputField,
 } from '@companion-module/base'
-import type { ModuleInstance } from '../main.js'
-import { finiteNumber, handleParams, scriptPath, type Query } from '../api/commands.js'
+import type { ModuleInstance } from '../instance.js'
+import { handleParams, scriptPath, type Query } from '../api/commands.js'
+import { bool, checked, num, choice as pick, str } from '../options.js'
 
 type Options = CompanionOptionValues
 type Command = { member: string; params?: Query }
@@ -16,56 +17,91 @@ type Definition = {
 	commands: (options: Options) => Command[]
 }
 
-const number = (id: string, label: string, value: number, min = 0, max = 9999): SomeCompanionActionInputField => ({
-	type: 'number',
-	id,
-	label,
-	default: value,
-	min,
-	max,
-})
-const checkbox = (id: string, label: string, value = false): SomeCompanionActionInputField => ({
-	type: 'checkbox',
-	id,
-	label,
-	default: value,
-})
-const text = (id: string, label: string, value: string): SomeCompanionActionInputField => ({
-	type: 'textinput',
-	id,
-	label,
-	default: value,
-	useVariables: true,
-})
-const dropdown = (id: string, label: string, choices: [string, string][]): SomeCompanionActionInputField => ({
-	type: 'dropdown',
-	id,
-	label,
-	default: choices[0][0],
-	choices: choices.map(([id, label]) => ({ id, label })),
-})
-const level = number('level', 'Level (%)', 100, 0, 100)
-const fade = number('fade', 'Fade time (seconds)', 0)
+// Rebel: every field has a tooltip (what it does, what it takes, its default) and takes an expression; values
+// an expression makes are checked here and logged if they don't fit, instead of Companion skipping silently.
+const exprNote = ' Can be an expression.'
+const number = (
+	id: string,
+	label: string,
+	value: number,
+	min = 0,
+	max = 9999,
+	tooltip = '',
+): SomeCompanionActionInputField =>
+	checked({
+		type: 'number',
+		id,
+		label,
+		default: value,
+		min,
+		max,
+		tooltip: `${tooltip}${tooltip ? ' ' : ''}${min} to ${max}. Default: ${value}.${exprNote}`,
+	})
+const checkbox = (id: string, label: string, value = false, tooltip = ''): SomeCompanionActionInputField =>
+	checked({
+		type: 'checkbox',
+		id,
+		label,
+		default: value,
+		tooltip: `${tooltip}${tooltip ? ' ' : ''}Default: ${value ? 'ticked' : 'unticked'}. As an expression: true/false (or 1/0, on/off).${exprNote}`,
+	})
+const text = (id: string, label: string, value: string, tooltip: string): SomeCompanionActionInputField =>
+	checked({
+		type: 'textinput',
+		id,
+		label,
+		default: value,
+		useVariables: true,
+		tooltip: `${tooltip} Default: ${value}. Variables are resolved when the action runs.${exprNote}`,
+	})
+const dropdown = (
+	id: string,
+	label: string,
+	choices: [string, string][],
+	tooltip: string,
+): SomeCompanionActionInputField =>
+	checked({
+		type: 'dropdown',
+		id,
+		label,
+		default: choices[0][0],
+		choices: choices.map(([id, label]) => ({ id, label })),
+		tooltip: `${tooltip} Default: ${choices[0][1]}. As an expression: ${choices.map(([id]) => id).join(', ')}.${exprNote}`,
+	})
+const level = number('level', 'Level (%)', 100, 0, 100, 'Level in percent.')
+const fade = number('fade', 'Fade time (seconds)', 0, 0, 9999, 'Fade time in seconds.')
 const handleFields: SomeCompanionActionInputField[] = [
-	dropdown('handleMode', 'Identify by', [
-		['userNumber', 'User number'],
-		['titanId', 'Titan ID'],
-		['location', 'Location'],
-	]),
-	text('handle', 'Handle (user number, Titan ID or location such as playback_2_1)', '1'),
+	dropdown(
+		'handleMode',
+		'Identify by',
+		[
+			['userNumber', 'User number'],
+			['titanId', 'Titan ID'],
+			['location', 'Location'],
+		],
+		'How the Handle field below picks the item: by its user number, its Titan ID, or its location on the console.',
+	),
+	text(
+		'handle',
+		'Handle (user number, Titan ID or location such as playback_2_1)',
+		'1',
+		'The item to act on, written the way Identify by says: a user number (e.g. 1 or 2.5), a Titan ID (a whole number) or a location such as playback_2_1.',
+	),
 ]
-const n = (o: Options, id: string, min = 0, max = 9999): number => finiteNumber(o[id], min, max)
-const b = (o: Options, id: string): boolean => {
-	if (typeof o[id] !== 'boolean') throw new Error(`Invalid ${id}`)
-	return o[id]
+/** A field's label, for the log when its value doesn't fit */
+const labelOf = (id: string): string => {
+	for (const d of commonActions) for (const f of definitionFields(d)) if (f.id === id) return f.label
+	return id
 }
+const n = (o: Options, id: string, min = 0, max = 9999): number => num(o, id, labelOf(id), min, max)
+const b = (o: Options, id: string): boolean => bool(o, id, labelOf(id))
 const choice = (o: Options, id: string, values: string[]): string => {
-	const value = String(o[id])
-	if (!values.includes(value)) throw new Error(`Invalid ${id}`)
+	const value = str(o[id])
+	if (!values.includes(value)) throw new Error(`${labelOf(id)} "${value}" isn't one of ${values.join(', ')}`)
 	return value
 }
 const one = (member: string, params?: Query): Command[] => [{ member, params }]
-const handle = (o: Options): Query => handleParams(o.handleMode, o.handle)
+const handle = (o: Options): Query => handleParams(pick(o, handleFields[0]), o.handle)
 const fixed = (id: string, name: string, member: string, withHandle = false): Definition => ({
 	id,
 	name,
@@ -78,8 +114,13 @@ export const commonActions: Definition[] = [
 		id: 'programmerClear',
 		name: 'Programmer: Clear all fixtures and selection',
 		options: [
-			checkbox('presets', 'Also zero preset faders'),
-			checkbox('allProgrammers', 'Also clear other users / remote programmers'),
+			checkbox('presets', 'Also zero preset faders', false, 'Also sets the preset faders to zero.'),
+			checkbox(
+				'allProgrammers',
+				'Also clear other users / remote programmers',
+				false,
+				'Also clears the programmers of other users and remotes.',
+			),
 		],
 		commands: (o) =>
 			one('Programmer.Editor.ClearAll', { presets: b(o, 'presets'), allProgrammers: b(o, 'allProgrammers') }),
@@ -90,7 +131,14 @@ export const commonActions: Definition[] = [
 	{
 		id: 'fixtureLocate',
 		name: 'Fixtures: Locate selected fixtures',
-		options: [checkbox('allAttributes', 'Locate all attributes (ignore locate mask)', true)],
+		options: [
+			checkbox(
+				'allAttributes',
+				'Locate all attributes (ignore locate mask)',
+				true,
+				'Ticked: locates every attribute, ignoring the locate mask. Unticked: follows the locate mask.',
+			),
+		],
 		commands: (o) => one('Programmer.Editor.Fixtures.LocateSelectedFixtures', { allAttributes: b(o, 'allAttributes') }),
 	},
 	fixed(
@@ -114,12 +162,17 @@ export const commonActions: Definition[] = [
 		id: 'fixturePattern',
 		name: 'Fixtures: Next / previous / all in selection',
 		options: [
-			dropdown('operation', 'Selection', [
-				['PatternNext', 'Next'],
-				['PatternPrevious', 'Previous'],
-				['ClearPatternSelect', 'All (clear pattern)'],
-				['InvertPattern', 'Invert pattern'],
-			]),
+			dropdown(
+				'operation',
+				'Selection',
+				[
+					['PatternNext', 'Next'],
+					['PatternPrevious', 'Previous'],
+					['ClearPatternSelect', 'All (clear pattern)'],
+					['InvertPattern', 'Invert pattern'],
+				],
+				'Steps through the selected fixtures one at a time (Next, Previous), selects them all again, or inverts the pattern.',
+			),
 		],
 		commands: (o) =>
 			one(
@@ -129,10 +182,18 @@ export const commonActions: Definition[] = [
 	{
 		id: 'fixtureAttribute',
 		name: 'Fixtures: Set selected attribute value',
-		options: [text('attribute', 'Titan attribute ID (for example PAN)', 'PAN'), text('value', 'Display value', '0')],
+		options: [
+			text(
+				'attribute',
+				'Titan attribute ID (for example PAN)',
+				'PAN',
+				'The Titan attribute ID to set, e.g. PAN, TILT, DIMMER.',
+			),
+			text('value', 'Display value', '0', 'The value as Titan displays it for that attribute, e.g. 50 or 127.'),
+		],
 		commands: (o: Options): Command[] => {
-			const attributeId = String(o.attribute).trim()
-			const stringValue = String(o.value).trim()
+			const attributeId = str(o.attribute)
+			const stringValue = str(o.value)
 			if (!attributeId || !stringValue) throw new Error('Attribute and value are required')
 			return one('Programmer.Editor.Fixtures.SetSelectedAttributesValue', { attributeId, stringValue })
 		},
@@ -141,10 +202,15 @@ export const commonActions: Definition[] = [
 		id: 'programmerBlind',
 		name: 'Programmer: Set Blind / Live',
 		options: [
-			checkbox('enabled', 'Blind mode', true),
-			checkbox('setChangesLive', 'Send blind changes live on exit'),
+			checkbox('enabled', 'Blind mode', true, 'Ticked: Blind on. Unticked: back to Live.'),
+			checkbox(
+				'setChangesLive',
+				'Send blind changes live on exit',
+				false,
+				'When leaving Blind, sends the changes made in Blind live.',
+			),
 			fade,
-			number('overlap', 'Fixture overlap (%)', 100, 0, 100),
+			number('overlap', 'Fixture overlap (%)', 100, 0, 100, 'Fixture overlap in percent when the changes go live.'),
 		],
 		commands: (o) =>
 			one('Programmer.SetBlind', {
@@ -183,13 +249,18 @@ export const commonActions: Definition[] = [
 		name: 'Chases: Play / back / step / snap back',
 		handle: true,
 		options: [
-			dropdown('operation', 'Operation', [
-				['Play', 'Play'],
-				['GoBack', 'Go back'],
-				['NextStep', 'Next step'],
-				['CutNextCueToLive', 'Cut next cue to live'],
-				['SnapBack', 'Snap back'],
-			]),
+			dropdown(
+				'operation',
+				'Operation',
+				[
+					['Play', 'Play'],
+					['GoBack', 'Go back'],
+					['NextStep', 'Next step'],
+					['CutNextCueToLive', 'Cut next cue to live'],
+					['SnapBack', 'Snap back'],
+				],
+				'What to do to the chase.',
+			),
 		],
 		commands: (o) =>
 			one(
@@ -201,21 +272,28 @@ export const commonActions: Definition[] = [
 		id: 'chasePause',
 		name: 'Chases: Pause',
 		handle: true,
-		options: [checkbox('goBackIfPaused', 'Go back if already paused')],
+		options: [
+			checkbox(
+				'goBackIfPaused',
+				'Go back if already paused',
+				false,
+				'If it is already paused, goes back a step instead.',
+			),
+		],
 		commands: (o) => one('Chases.Pause', { ...handle(o), goBackIfPaused: b(o, 'goBackIfPaused') }),
 	},
 	{
 		id: 'chaseSetNextCue',
 		name: 'Chases: Set next step',
 		handle: true,
-		options: [number('step', 'Step number', 1, 1)],
+		options: [number('step', 'Step number', 1, 1, 9999, 'The step to make next.')],
 		commands: (o) => one('Chases.SetNextCue', { ...handle(o), stepNumber: n(o, 'step', 1) }),
 	},
 	{
 		id: 'chaseCrossfade',
 		name: 'Chases: Set crossfade',
 		handle: true,
-		options: [number('crossfade', 'Crossfade (%)', 100, 0, 100)],
+		options: [number('crossfade', 'Crossfade (%)', 100, 0, 100, 'Crossfade between steps in percent.')],
 		commands: (o) => one('Chases.SetXFade', { ...handle(o), crossfade: n(o, 'crossfade', 0, 100) / 100 }),
 	},
 	fixed('chaseTapConnected', 'Chases: Tap tempo of connected chase', 'Chases.ConnectedChaseTap'),
@@ -223,7 +301,14 @@ export const commonActions: Definition[] = [
 		id: 'cuelistPause',
 		name: 'Cue lists: Pause',
 		handle: true,
-		options: [checkbox('goBackIfPaused', 'Go back if already paused')],
+		options: [
+			checkbox(
+				'goBackIfPaused',
+				'Go back if already paused',
+				false,
+				'If it is already paused, goes back a step instead.',
+			),
+		],
 		commands: (o) => one('CueLists.Pause', { ...handle(o), goBackIfPaused: b(o, 'goBackIfPaused') }),
 	},
 	{
@@ -249,7 +334,16 @@ export const commonActions: Definition[] = [
 		id: 'playbackEffectSpeed',
 		name: 'Playbacks: Set effect speed multiplier',
 		handle: true,
-		options: [number('multiplier', 'Multiplier (1 = normal)', 1, 0, 100)],
+		options: [
+			number(
+				'multiplier',
+				'Multiplier (1 = normal)',
+				1,
+				0,
+				100,
+				'Effect speed multiplier; 1 = normal speed, 2 = double.',
+			),
+		],
 		commands: (o) => one('Playbacks.SetEffectSpeedMultiplier', { ...handle(o), level: n(o, 'multiplier', 0, 100) }),
 	},
 	{
@@ -263,14 +357,30 @@ export const commonActions: Definition[] = [
 		id: 'masterSpeed',
 		name: 'Masters: Set speed master value',
 		handle: true,
-		options: [number('speed', 'Speed (direct value in the master’s units)', 120, 0, 1000)],
+		options: [
+			number(
+				'speed',
+				'Speed (direct value in the master’s units)',
+				120,
+				0,
+				1000,
+				'The speed master value, in the units the master shows (e.g. BPM).',
+			),
+		],
 		commands: (o) => one('Masters.SetSpeed', { ...handle(o), value: n(o, 'speed', 0, 1000) }),
 	},
 	{
 		id: 'masterMultiply',
 		name: 'Masters: Double / halve speed multiplier',
 		handle: true,
-		options: [checkbox('doubling', 'Double (unchecked = halve)', true)],
+		options: [
+			checkbox(
+				'doubling',
+				'Double (unchecked = halve)',
+				true,
+				'Ticked doubles the speed multiplier; unticked halves it.',
+			),
+		],
 		commands: (o) => one('Masters.DoubleOrHalfSpeedMultiplier', { ...handle(o), doubling: b(o, 'doubling') }),
 	},
 	fixed('masterResetMultiplier', 'Masters: Reset speed multiplier', 'Masters.ResetSpeedMultiplier', true),
@@ -279,9 +389,12 @@ export const commonActions: Definition[] = [
 	{
 		id: 'playbackPage',
 		name: 'Pages: Set playback roller page (1–10)',
-		options: [text('group', 'Handle group', 'Playbacks'), number('page', 'Page', 1, 1, 10)],
+		options: [
+			text('group', 'Handle group', 'Playbacks', 'The handle group whose roller page changes, e.g. Playbacks.'),
+			number('page', 'Page', 1, 1, 10, 'The page to show, a whole number.'),
+		],
 		commands: (o: Options): Command[] => {
-			const group = String(o.group).trim()
+			const group = str(o.group)
 			const page = n(o, 'page', 1, 10)
 			if (!group || !Number.isInteger(page)) throw new Error('Enter a handle group and whole page number')
 			return one('Handles.ChangePlaybackPage', { group, level: page })
@@ -290,26 +403,33 @@ export const commonActions: Definition[] = [
 	fixed('showAutosave', 'Show: Save an autosave copy now', 'Show.SaveAutoSave'),
 ]
 
+/** The fields of one common action, handle fields first */
+export function definitionFields(definition: Definition): SomeCompanionActionInputField[] {
+	return [...(definition.handle ? handleFields : []), ...(definition.options ?? [])]
+}
+
 export function getCommonActions(self: ModuleInstance): CompanionActionDefinitions {
 	return Object.fromEntries(
 		commonActions.map((definition) => [
 			definition.id,
 			{
 				name: definition.name,
-				options: [...(definition.handle ? handleFields : []), ...(definition.options ?? [])],
+				options: definitionFields(definition),
 				callback: async (action) => {
 					try {
+						// Companion resolves variables and expressions before this runs (base 2.x)
 						const options = { ...action.options }
-						for (const field of [...(definition.handle ? handleFields : []), ...(definition.options ?? [])]) {
-							if ('default' in field) options[field.id] ??= field.default
-							if (field.type === 'textinput')
-								options[field.id] = await self.parseVariablesInString(String(options[field.id] ?? ''))
+						for (const field of definitionFields(definition)) {
+							if ('default' in field && field.default !== undefined) options[field.id] ??= field.default
 						}
 						await self.sendCommands(
 							definition.commands(options).map(({ member, params }) => scriptPath(member, params)),
 						)
 					} catch (error) {
-						self.log('error', `${definition.name}: ${error instanceof Error ? error.message : String(error)}`)
+						self.log(
+							'warn',
+							`${definition.name}: ${error instanceof Error ? error.message : String(error)}. Nothing was sent.`,
+						)
 					}
 				},
 			},

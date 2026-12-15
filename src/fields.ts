@@ -1,11 +1,18 @@
-import {
+import type {
 	CompanionInputFieldCheckbox,
 	CompanionInputFieldDropdown,
 	CompanionInputFieldNumber,
 	CompanionInputFieldTextInput,
 } from '@companion-module/base'
+import { checked } from './options.js'
 
-export const CLACTION: CompanionInputFieldDropdown = {
+// Labels and choices are upstream's. Rebel changes: every field takes an expression (base 2.x does that by
+// itself), values an expression makes are checked by the module and logged if they don't fit, and every field
+// has a tooltip saying what it does, what it takes and its default.
+
+const exprNote = ' Can be an expression.'
+
+export const CLACTION: CompanionInputFieldDropdown = checked({
 	type: 'dropdown',
 	label: 'Action',
 	id: 'cuelistaction',
@@ -14,44 +21,53 @@ export const CLACTION: CompanionInputFieldDropdown = {
 		{ label: 'Go', id: 'Play' },
 		{ label: 'Go Back', id: 'GoBack' },
 	],
-}
+	tooltip:
+		'Go fires the next cue; Go Back goes to the previous cue. Default: Go. As an expression: Play or GoBack.' +
+		exprNote,
+})
 
-export const CUENUMBER: CompanionInputFieldTextInput = {
+export const CUENUMBER: CompanionInputFieldTextInput = checked({
 	type: 'textinput',
 	label: 'Cue number',
 	id: 'cn',
 	default: '1',
 	useVariables: true,
-	tooltip: 'Cue number from 1 to 9999. Supports Companion variables, resolved when the action runs.',
-}
+	tooltip:
+		"Cue number from 1 to 9999. Supports Companion variables, resolved when the action runs. Default: 1. Anything that isn't a number from 1 to 9999 is skipped and logged.",
+})
 
-export const FADETIME: CompanionInputFieldNumber = {
+export const FADETIME: CompanionInputFieldNumber = checked({
 	type: 'number',
 	label: 'Fade time',
 	id: 'ft',
 	default: 0,
 	min: 0,
 	max: 9999,
-	tooltip: "Will be ignored if 'Use master fade time' is ticked",
-}
+	tooltip:
+		"Fade time in seconds, 0 to 9999. Default: 0. Will be ignored if 'Use master fade time' is ticked." + exprNote,
+})
 
-export const USERMASTERFADETIME: CompanionInputFieldCheckbox = {
+export const USERMASTERFADETIME: CompanionInputFieldCheckbox = checked({
 	type: 'checkbox',
 	label: 'Use master fade time',
 	id: 'masterft',
 	default: true,
-}
+	tooltip:
+		'When ticked, Titan uses its master release time and ignores Fade time. Default: ticked. As an expression: true/false (or 1/0, on/off).' +
+		exprNote,
+})
 
-export const PERCENTAGE: CompanionInputFieldNumber = {
+export const PERCENTAGE: CompanionInputFieldNumber = checked({
 	type: 'number',
 	label: 'Percentage (0->100)',
 	id: 'percentage',
 	default: 100,
 	min: 0,
 	max: 100,
-}
+	tooltip: 'Level in percent, 0 to 100. Default: 100.' + exprNote,
+})
 
-export const ONOFF: CompanionInputFieldDropdown = {
+export const ONOFF: CompanionInputFieldDropdown = checked({
 	type: 'dropdown',
 	label: 'On/Off',
 	id: 'onoff',
@@ -60,9 +76,10 @@ export const ONOFF: CompanionInputFieldDropdown = {
 		{ label: 'On', id: 'on' },
 		{ label: 'Off', id: 'off' },
 	],
-}
+	tooltip: 'On or Off. Default: On. As an expression: on or off.' + exprNote,
+})
 
-export const ONOFFDMX: CompanionInputFieldDropdown = {
+export const ONOFFDMX: CompanionInputFieldDropdown = checked({
 	type: 'dropdown',
 	label: 'On/Off',
 	id: 'onoffdmx',
@@ -71,45 +88,56 @@ export const ONOFFDMX: CompanionInputFieldDropdown = {
 		{ label: 'Disable DMX', id: 'on' },
 		{ label: 'Enable DMX', id: 'off' },
 	],
-}
+	tooltip:
+		'Disable DMX freezes the DMX output; Enable DMX lets it run again. Default: Disable DMX. As an expression: on (= disable) or off (= enable).' +
+		exprNote,
+})
 
-export const USERNUMBER: CompanionInputFieldNumber = {
+export const USERNUMBER: CompanionInputFieldNumber = checked({
 	type: 'number',
 	label: 'User number',
 	id: 'un',
 	default: 1,
 	min: 1,
 	max: 9999,
-}
+	tooltip: "The handle's user number in Titan, 1 to 9999 (decimals such as 2.5 are allowed). Default: 1." + exprNote,
+})
 
-export const ALWAYSREFIRE: CompanionInputFieldCheckbox = {
+export const ALWAYSREFIRE: CompanionInputFieldCheckbox = checked({
 	type: 'checkbox',
 	label: 'Always Refire',
 	id: 'refire',
 	default: true,
-}
+	tooltip:
+		'When ticked, the playback fires again even if it is already at this level. Default: ticked. As an expression: true/false.' +
+		exprNote,
+})
 
-export const BOSTATE: CompanionInputFieldDropdown = {
+export const BOSTATE: CompanionInputFieldDropdown = checked({
 	type: 'dropdown',
 	label: 'Blackout state',
-	tooltip: 'If checked blackout will be enabled',
+	tooltip:
+		'Enable turns the desk blackout on; Disable turns it off. Default: Enable. As an expression: true (enable) or false (disable).' +
+		exprNote,
 	id: 'bo',
 	default: 'true',
 	choices: [
 		{ label: 'Enable', id: 'true' },
 		{ label: 'Disable', id: 'false' },
 	],
-}
+})
 
-export const AUTOFIRE: CompanionInputFieldCheckbox = {
+export const AUTOFIRE: CompanionInputFieldCheckbox = checked({
 	type: 'checkbox',
 	label: 'Fire next cue automatically',
-	tooltip: 'If checked the next cue will be selected then fired',
+	tooltip:
+		'If checked the next cue will be selected then fired; unticked, it is only selected. Default: ticked. As an expression: true/false.' +
+		exprNote,
 	id: 'af',
 	default: true,
-}
+})
 
-export const ADV_DECR: CompanionInputFieldDropdown = {
+export const ADV_DECR: CompanionInputFieldDropdown = checked({
 	type: 'dropdown',
 	label: 'Action',
 	id: 'adv_decr',
@@ -118,25 +146,28 @@ export const ADV_DECR: CompanionInputFieldDropdown = {
 		{ label: 'Next', id: 'AdvanceNextStep' },
 		{ label: 'Previous', id: 'DecrementNextStep' },
 	],
-}
+	tooltip:
+		'Next moves the next step forward one; Previous moves it back one. Nothing fires. Default: Next. As an expression: AdvanceNextStep or DecrementNextStep.' +
+		exprNote,
+})
 
-export const RESETIFPLAYING: CompanionInputFieldCheckbox = {
+export const RESETIFPLAYING: CompanionInputFieldCheckbox = checked({
 	type: 'checkbox',
 	label: 'Reset if playing',
-	tooltip: 'If checked the timeline will be reset if it is already playing',
+	tooltip: 'If checked the timeline will be reset if it is already playing. Default: ticked.' + exprNote,
 	id: 'resetifplaying',
 	default: true,
-}
+})
 
-export const PASSWORD: CompanionInputFieldTextInput = {
+export const PASSWORD: CompanionInputFieldTextInput = checked({
 	type: 'textinput',
 	label: 'Password',
 	id: 'password',
 	default: '1234',
-	tooltip: 'Master password is 68340. Use it if you want the unlock to work all the time.',
-}
+	tooltip: 'Master password is 68340. Use it if you want the unlock to work all the time. Default: 1234.' + exprNote,
+})
 
-export const LOCK_ACTION: CompanionInputFieldDropdown = {
+export const LOCK_ACTION: CompanionInputFieldDropdown = checked({
 	type: 'dropdown',
 	label: 'Lock action',
 	id: 'lock_action',
@@ -145,9 +176,10 @@ export const LOCK_ACTION: CompanionInputFieldDropdown = {
 		{ label: 'Lock', id: 'LockConsole' },
 		{ label: 'Unlock', id: 'UnlockConsole' },
 	],
-}
+	tooltip: 'Lock or unlock the console. Default: Lock.' + exprNote,
+})
 
-export const TIMELINE_ACTION: CompanionInputFieldDropdown = {
+export const TIMELINE_ACTION: CompanionInputFieldDropdown = checked({
 	type: 'dropdown',
 	label: 'Action',
 	id: 'timeline_action',
@@ -159,9 +191,12 @@ export const TIMELINE_ACTION: CompanionInputFieldDropdown = {
 		{ label: 'Reset', id: 'ResetTimeline' },
 		{ label: 'Stop', id: 'StopTimeline' },
 	],
-}
+	tooltip:
+		'What to do to the timeline: Play, Play (reset) from the start, Pause, Reset or Stop. Default: Play. As an expression: the choice id, e.g. PauseTimeline.' +
+		exprNote,
+})
 
-export const TIMECODE_SELECT: CompanionInputFieldDropdown = {
+export const TIMECODE_SELECT: CompanionInputFieldDropdown = checked({
 	type: 'dropdown',
 	label: 'Select',
 	id: 'tc_select',
@@ -172,9 +207,12 @@ export const TIMECODE_SELECT: CompanionInputFieldDropdown = {
 		{ label: 'Timecode Three', id: 'TimecodeThree' },
 		{ label: 'Timecode Four', id: 'TimecodeFour' },
 	],
-}
+	tooltip:
+		"Which of Titan's four timecode players. Default: Timecode One. As an expression: TimecodeOne to TimecodeFour." +
+		exprNote,
+})
 
-export const TIMECODE_ACTION: CompanionInputFieldDropdown = {
+export const TIMECODE_ACTION: CompanionInputFieldDropdown = checked({
 	type: 'dropdown',
 	label: 'Action',
 	id: 'tc_action',
@@ -184,9 +222,10 @@ export const TIMECODE_ACTION: CompanionInputFieldDropdown = {
 		{ label: 'Pause', id: 'Pause' },
 		{ label: 'Reset', id: 'Reset' },
 	],
-}
+	tooltip: 'Play, Pause or Reset the timecode player. Default: Play.' + exprNote,
+})
 
-export const TIMECODE_SOURCE: CompanionInputFieldDropdown = {
+export const TIMECODE_SOURCE: CompanionInputFieldDropdown = checked({
 	type: 'dropdown',
 	label: 'Timecode Source',
 	id: 'tc_source',
@@ -198,4 +237,7 @@ export const TIMECODE_SOURCE: CompanionInputFieldDropdown = {
 		{ label: 'Clock', id: 'System' },
 		{ label: 'SMPTE', id: 'Smpte' },
 	],
-}
+	tooltip:
+		'Where the timecode player takes its time from: Internal, MIDI, Winamp, Clock (system clock) or SMPTE. Default: Internal. As an expression: Internal, UsbExpert, Winamp, System or Smpte.' +
+		exprNote,
+})

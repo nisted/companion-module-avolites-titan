@@ -1,17 +1,88 @@
-# companion-module-avolites-titan
-
-## Module for Avolites Titan software and desks
+## Avolites Titan, Rebel version
 
 This module controls Avolites Titan software, running on computers or lighting desks.
 
-The module works for Titan version 14.0 and onwards. It will probably also works for older versions but with reduced functionality.
+The module works for Titan version 14.0 and onwards. It will probably also work for older versions but with reduced functionality.
 
-## Cue numbers from variables
+This is the **Rebel** version: the official Titan module with one big upgrade. **Every option of every action and feedback can be an expression**, so any field can come from a variable, a custom variable or a bit of maths. Everything the official module does, this one does too, with the same action names and the same buttons.
 
-In **Cuelist set next cue**, the **Cue number** field accepts a number or a Companion variable, such as `$(custom:next_cue)`. You can also insert a local variable using Companion's variable picker. Variables are resolved each time the action runs and must produce a number from 1 to 9999. Invalid values are logged and neither select nor fire a cue. Existing buttons keep their saved cue numbers.
+Psst. This one's got mates. 🍹 Titan Rebel is part of a little crew of Companion modules: some brand new, some old favourites given a good tweak. Want to know who else is in the crew, or grab the freshest version of each one? It's all here: https://github.com/nisted/companion-modules
 
 ---
 
-**WARNING**  
+**WARNING**
 This module does NOT work with the Titan One, T1 and Editor Keys.
-The modules communicates with Titan using the WebAPI which is enabled with T2 dongles and beyond (T3, desks...).
+The module communicates with Titan using the WebAPI, which is enabled with T2 dongles and beyond (T3, desks...).
+
+---
+
+### Expressions on every field
+
+Every option on every action and feedback has Companion's expression switch (the little toggle beside the field). Flip it and the field takes an expression instead of a fixed value. A few examples:
+
+- **User number** from a custom variable: `$(custom:playback)`
+- **Percentage** that follows another value: `$(custom:level) * 10`
+- **Blackout state** from a variable holding `true` or `false`
+- **Action** dropdowns: give the choice's id (for example `Play` or `GoBack` for Cuelist GO / BACK). Each field's tooltip lists the ids it takes. The choice's label (`Go Back`) works too.
+- **Tickboxes**: `true`/`false`, `1`/`0`, `on`/`off` or `yes`/`no`
+
+The module checks what an expression gives before sending anything to Titan. If a value doesn't fit (a level of 150, a user number of 0, a dropdown value that isn't one of its choices), the action is skipped and Companion's log says which field and why. Nothing half-right gets sent to the desk.
+
+Text fields that already took variables (Cue number, Handle, Titan attribute ID and so on) still do, without switching to an expression.
+
+### Changing the connection from a button, a trigger or a variable
+
+The **Set connection settings** action changes this connection's settings: Target IP, Target Port, how often the console is checked, and the request timeout. Fill in only what you want to change; leave the rest blank. Every field takes variables and expressions.
+
+Put it in a trigger on "variable changed" and the connection follows a variable, for example switching between a main and a backup console.
+
+Anything the action changes shows on the connection page as _set by an action_, with a **Change back** tickbox. Tick Change back and Save to put back what was there before the action changed it.
+
+Values that don't fit (an IP that isn't an IP, port 99999, a check time of 0) are skipped and logged, and the setting stays as it was.
+
+### The console address
+
+On the connection page, tick the network the Titan console or PC is on (the page lists this Companion computer's own networks, as the first three numbers of the IP) and type its last number. Or tick **Type the full IP** and type the whole address.
+
+Ticking one network hides the others; untick it to see them again. A network saved earlier that this computer isn't on now stays listed, marked _not on this computer_.
+
+**Target Port** is Titan's WebAPI port, 4430 unless it has been changed in Titan.
+
+The variable `host` shows the IP the module is using.
+
+### Polling and feedback timing
+
+Titan's WebAPI doesn't tell Companion when something changes, so the module asks. Every few seconds (5 by default, 1 to 60, set on the connection page) it reads:
+
+- desk blackout, programmer blind mode and fixture highlight (the feedbacks and variables of the same names)
+- the list of handles, which builds the CueList GO and BACK presets
+- each handle's picture, for the **Get image legend of playback** feedback
+
+Lower numbers make feedbacks react sooner but mean more traffic to the console. **Give up on a request after** (5 seconds by default, 1 to 30) is how long the module waits for Titan before treating a request as failed.
+
+### Presets
+
+- **Common console controls**: clear, locate, intensity full and zero, next and previous fixture, highlight, blind, live, autosave
+- **Desk (Rebel)**: blackout on and off, grand master 100% and 0%, release all playbacks, release all timelines, DMX freeze and run
+- **CueList GO** and **CueList BACK**: one button per cue list on the console, made from Titan's handles once the module is connected
+
+Every preset fills in every option, so nothing is skipped by Companion.
+
+### Action recorder
+
+While Companion's action recorder is running, changes made on the console that the module can see are recorded as actions: desk blackout on or off, programmer blind on or off, and fixture highlight. Titan's WebAPI doesn't report other console presses, so those can't be recorded.
+
+### Cue numbers from variables
+
+In **Cuelist set next cue**, the **Cue number** field accepts a number or a Companion variable, such as `$(custom:next_cue)`. You can also insert a local variable using Companion's variable picker. Variables are resolved each time the action runs and must produce a number from 1 to 9999. Invalid values are logged and neither select nor fire a cue. Existing buttons keep their saved cue numbers.
+
+### Variables
+
+- `connected`: 1 when the console answers, 0 when it doesn't
+- `software_version`: Titan's software version
+- `host`: the console IP in use
+- `blackout`, `blind`, `highlight`: 1, 0, or unknown when the console doesn't report it
+
+### Moving from the official module
+
+Switch an existing Titan connection to this module and its buttons keep working: same action and feedback names, same options. Options that older buttons never saved are filled with their defaults, and your Target IP carries over as **Type the full IP**.

@@ -1,6 +1,6 @@
 {
 	"name": "avolites-titan",
-	"version": "3.1.2",
+	"version": "3.1.2-rebel.1",
 	"main": "dist/main.js",
 	"type": "module",
 	"scripts": {
@@ -11,7 +11,8 @@
 		"build:main": "tsc -p tsconfig.build.json",
 		"dev": "tsc -p tsconfig.build.json --watch",
 		"lint:raw": "eslint",
-		"lint": "run lint:raw ."
+		"lint": "run lint:raw .",
+		"test": "node --import ./test/register-stubs.mjs --test --test-timeout=120000 test/*.test.mjs"
 	},
 	"license": "MIT",
 	"repository": {
@@ -23,18 +24,18 @@
 		"yarn": "^4"
 	},
 	"dependencies": {
-		"@companion-module/base": "~1.11.3"
+		"@companion-module/base": "~2.1.3"
 	},
 	"devDependencies": {
-		"@companion-module/tools": "^2.8.0",
+		"@companion-module/tools": "^3.1.0",
 		"@types/node": "^22.14.1",
-		"eslint": "^9.24.0",
+		"eslint": "^9.39.0",
 		"husky": "^9.1.7",
 		"lint-staged": "^15.5.1",
-		"prettier": "^3.5.3",
+		"prettier": "^3.8.1",
 		"rimraf": "^6.0.1",
-		"typescript": "~5.8.3",
-		"typescript-eslint": "^8.30.1"
+		"typescript": "~5.9.3",
+		"typescript-eslint": "^8.56.1"
 	},
 	"prettier": "@companion-module/tools/.prettierrc.json",
 	"lint-staged": {
