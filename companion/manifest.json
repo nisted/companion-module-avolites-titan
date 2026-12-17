@@ -4,7 +4,7 @@
 	"name": "avolites-titan",
 	"shortname": "titan",
 	"description": "Titan Rebel: the Avolites Titan module with expressions on every field, Set connection settings and presets.",
-	"version": "3.1.2-rebel.3",
+	"version": "3.1.2-rebel.4",
 	"license": "MIT",
 	"type": "connection",
 	"repository": "git+https://github.com/bitfocus/companion-module-avolites-titan.git",

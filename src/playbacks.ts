@@ -43,6 +43,24 @@ export function playbacksFrom(handles: Handle[]): Playback[] {
 	return [...byUn.values()].sort((a, b) => Number(a.un) - Number(b.un))
 }
 
+/** A macro on the console: its user number and name (Titan reports macros as macroHandle) */
+export interface Macro {
+	un: string
+	legend: string
+}
+
+/** The console's macros, one per user number, sorted by user number */
+export function macrosFrom(handles: Handle[]): Macro[] {
+	const byUn = new Map<string, Macro>()
+	for (const h of handles) {
+		if (h.type !== 'macroHandle') continue
+		const un = String(h.userNumber?.hashCode ?? '').trim()
+		if (!/^\d+(?:\.\d+)?$/.test(un) || byUn.has(un)) continue
+		byUn.set(un, { un, legend: String(h.legend ?? '').trim() })
+	}
+	return [...byUn.values()].sort((a, b) => Number(a.un) - Number(b.un))
+}
+
 /** Variable ids for one playback */
 export const playbackVar = {
 	legend: (key: string): string => `playback_${key}_legend`,

@@ -91,6 +91,10 @@ A user number with a decimal point uses an underscore, so 2.5 becomes `playback_
 
 The **Playback active (Rebel)** feedback is on while a playback is active. Titan's WebAPI reports whether a playback is active, but not its level.
 
+### Recall macro: pick from the console's macros
+
+The **Macro** field lists the macros on the console, by number and name (for example `2: Desk Lamp Off`), read from Titan and kept up to date as macros are added or renamed. You can still type a user number (5, or 2.5) or use an expression. Buttons made before this version keep the number they had.
+
 ### Pictures on Companion 5
 
 The playback presets show Titan's pictures for you. To show one on a button of your own, either:

@@ -14,7 +14,7 @@ import { UpdatePresets } from './presets.js'
 import { TitanClient, TitanRefused } from './api/client.js'
 import { booleanProperties, readBoolean, type BooleanState } from './state.js'
 import { applyConnectionPage, consoleHost, fillConfig, numberSetting } from './settings.js'
-import { isPlayback, playbacksFrom, playbackVar, type Playback } from './playbacks.js'
+import { isPlayback, playbacksFrom, playbackVar, type Playback, macrosFrom, type Macro } from './playbacks.js'
 
 export interface TitanTypes extends InstanceTypes {
 	config: ModuleConfig
@@ -35,6 +35,8 @@ export class ModuleInstance extends InstanceBase<TitanTypes> {
 	config: ModuleConfig = {}
 	handles: Handle[] = []
 	playbacks: Playback[] = []
+	/** The console's macros, for the Recall macro dropdown */
+	macros: Macro[] = []
 	imageList: Record<string, string> = {}
 	state: BooleanState = {}
 	connected = false
@@ -249,10 +251,14 @@ export class ModuleInstance extends InstanceBase<TitanTypes> {
 			}
 			if (this.client !== client) return
 			const playbacks = playbacksFrom(handles)
+			const macros = macrosFrom(handles)
+			const macrosChanged = JSON.stringify(macros) !== JSON.stringify(this.macros)
 			const shape = (list: Playback[]): string => JSON.stringify(list.map((p) => [p.un, p.legend, !!p.icon, p.titanId]))
 			const playbacksChanged = shape(playbacks) !== shape(this.playbacks)
 			this.handles = handles
 			this.playbacks = playbacks
+			this.macros = macros
+			if (macrosChanged) this.updateActions()
 			if (playbacksChanged) this.updateVariableDefinitions()
 			this.recordChanges(state)
 			this.state = state

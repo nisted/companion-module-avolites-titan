@@ -102,7 +102,7 @@ export function buildActions(self: ModuleInstance): CompanionActionDefinitions {
 			const master = bool(o, 'masterft', 'Use master fade time')
 			await send(`script/2/Playbacks/ReleaseAllPlaybacks?fadeTime=${ft}&useMasterReleaseTime=${master}`)
 		}),
-		recallMacro: a('Recall macro', [fields.USERNUMBER], async (o) => {
+		recallMacro: a('Recall macro', [fields.macroField(Array.isArray(self.macros) ? self.macros : [])], async (o) => {
 			await send(`script/2/UserMacros/RecallMacro?handle_userNumber=${userNumber(o)}`)
 		}),
 		blackoutDesk: a('Blackout desk', [fields.BOSTATE], async (o) => {

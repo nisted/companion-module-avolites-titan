@@ -103,6 +103,28 @@ export const USERNUMBER: CompanionInputFieldNumber = checked({
 	tooltip: "The handle's user number in Titan, 1 to 9999 (decimals such as 2.5 are allowed). Default: 1." + exprNote,
 })
 
+/**
+ * Rebel: the macro to recall, picked from the macros the console reports, or typed (a user number, or an
+ * expression). Stored under the same id as upstream's user number field, so existing buttons keep working.
+ */
+export function macroField(macros: { un: string; legend: string }[]): CompanionInputFieldDropdown {
+	const choices = macros.length
+		? macros.map((m) => ({ id: m.un, label: m.legend ? `${m.un}: ${m.legend}` : m.un }))
+		: [{ id: '1', label: '1 (no macros read from the console yet)' }]
+	return checked({
+		type: 'dropdown',
+		label: 'Macro',
+		id: 'un',
+		default: choices[0].id,
+		allowCustom: true,
+		choices,
+		tooltip:
+			"The macro to recall: pick one of the console's macros (number and name, read from Titan and kept up to date), " +
+			'or type its user number, e.g. 5 or 2.5. Default: the first macro on the console.' +
+			exprNote,
+	})
+}
+
 export const ALWAYSREFIRE: CompanionInputFieldCheckbox = checked({
 	type: 'checkbox',
 	label: 'Always Refire',

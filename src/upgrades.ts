@@ -92,6 +92,30 @@ const upgradeRebel1: Script = (_context, props): Result => {
 	return { updatedConfig, updatedActions, updatedFeedbacks }
 }
 
+/** Rebel rebel.4: Recall macro became a dropdown of the console's macros; its stored number becomes text to match */
+const upgradeMacroDropdown: Script = (_context, props): Result => {
+	const updatedActions = []
+	for (const action of props.actions) {
+		if (action.actionId !== 'recallMacro') continue
+		const o = action.options
+		const v = o.un
+		if (isWrapped(v) && v.isExpression) continue
+		const plain = val(v)
+		if (typeof plain === 'number') {
+			o.un = wrap(String(plain))
+			updatedActions.push(action)
+		}
+	}
+	return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
+}
+
 export const getUpgradeScripts = (): Script[] => {
-	return [upgradeV2_0_0, upgradeCueListPresets, upgradeConfigPort, upgradeCueNumberVariables, upgradeRebel1]
+	return [
+		upgradeV2_0_0,
+		upgradeCueListPresets,
+		upgradeConfigPort,
+		upgradeCueNumberVariables,
+		upgradeRebel1,
+		upgradeMacroDropdown,
+	]
 }
