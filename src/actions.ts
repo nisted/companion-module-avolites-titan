@@ -142,7 +142,7 @@ export function buildActions(self: ModuleInstance): CompanionActionDefinitions {
 			[fields.USERNUMBER, fields.STEP_DIRECTION, fields.STEP_PERCENT, fields.STEP_REFIRE],
 			async (o) => {
 				const un = userNumber(o)
-				const step = num(o, 'step', 'Step (%)', 1, 100) / 100
+				const step = num(o, 'step', 'Step (%)', 0.01, 100) / 100
 				const delta = choice(o, fields.STEP_DIRECTION) === 'down' ? -step : step
 				const refire = bool(o, 'refire', 'Always Refire')
 				await send(

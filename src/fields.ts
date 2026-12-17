@@ -283,10 +283,11 @@ export const STEP_PERCENT: CompanionInputFieldNumber = checked({
 	label: 'Step (%)',
 	id: 'step',
 	default: 5,
-	min: 1,
+	min: 0.01,
 	max: 100,
+	step: 0.01,
 	tooltip:
-		'How far each press moves the level, in percent of full, 1 to 100. Titan adds it to wherever the playback is now, so it follows the desk. Default: 5.' +
+		'How far each press moves the level, in percent of full, 0.01 to 100 (decimals allowed; one Grid fader step is 100/127, about 0.79). Titan adds it to wherever the playback is now, so it follows the desk. Default: 5.' +
 		exprNote,
 })
 

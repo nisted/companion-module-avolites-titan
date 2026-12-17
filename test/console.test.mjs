@@ -65,7 +65,8 @@ test('connects, reads the state and handles, sets variables and feedbacks, build
 		'PNG:/icons/a.png',
 	)
 
-	// only changes are sent on the next polls
+	// only changes are sent on the next polls (after the one-off re-send a second after set-up)
+	await wait(1200)
 	const calls = m.variableCalls.length
 	await wait(1300)
 	assert.equal(m.variableCalls.length, calls, 'nothing changed, nothing re-sent')
@@ -253,6 +254,49 @@ test('network tickboxes act like radio buttons; network + last number makes the 
 	syncNetTicks(none, nets)
 	assert.equal(none.net, 'none')
 	assert.equal(consoleHost(none), '')
+})
+
+test('next build: every value is re-sent after the playback variables are set up, and steps below 1% work', async () => {
+	const titan = await startFakeTitan()
+	titan.handles = [
+		{
+			type: 'cueHandle',
+			legend: 'WALK IN',
+			titanId: 61,
+			userNumber: { hashCode: 10, userNumbers: [10] },
+			icon: null,
+			active: false,
+		},
+	]
+	const m = await connected(titan)
+	await until(() => m.vars.playback_10_legend === 'WALK IN')
+	// pretend Companion lost the values, as on Nige's Companion
+	const sent = () => m.variableCalls.filter((c) => c.playback_10_legend === 'WALK IN').length
+	const before = sent()
+	await wait(1300)
+	assert.ok(sent() > before, 'the name is sent again a second after the definitions')
+	// a new playback appearing re-sends the existing names too
+	const again = sent()
+	titan.handles.push({
+		type: 'cueHandle',
+		legend: 'SHOW',
+		titanId: 62,
+		userNumber: { hashCode: 11, userNumbers: [11] },
+		icon: null,
+		active: false,
+	})
+	await until(() => m.vars.playback_11_legend === 'SHOW')
+	assert.ok(sent() > again)
+
+	await run(m, 'playbackLevelStep', { un: 10, direction: 'up', step: 100 / 127, refire: false })
+	await run(m, 'playbackLevelStep', { un: 10, direction: 'down', step: '0.01', refire: false })
+	await run(m, 'playbackLevelStep', { un: 10, direction: 'up', step: 0.001, refire: false })
+	assert.equal(titan.commands.length, 2)
+	assert.match(titan.commands[0], /level_levelDelta=0\.00787/)
+	assert.match(titan.commands[1], /level_levelDelta=-0\.0001&/)
+	assert.match(m.logs.at(-1)[1], /Step \(%\) 0\.001 is out of range \(needs 0\.01 to 100\)/)
+	await m.destroy()
+	await titan.close()
 })
 
 test('rebel.3: a command Titan refuses is logged with its reason and the connection stays up', async () => {

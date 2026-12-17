@@ -46,6 +46,7 @@ export class ModuleInstance extends InstanceBase<TitanTypes> {
 	private client?: TitanClient
 	private icons = new Map<string, { data: string; expires: number }>()
 	private lastVariables: CompanionVariableValues = {}
+	private resendTimer: NodeJS.Timeout | null = null
 	private lastState: BooleanState = {}
 	private lastKey = ''
 
@@ -63,6 +64,8 @@ export class ModuleInstance extends InstanceBase<TitanTypes> {
 	}
 
 	async destroy(): Promise<void> {
+		if (this.resendTimer) clearTimeout(this.resendTimer)
+		this.resendTimer = null
 		this.stop()
 	}
 
@@ -95,6 +98,16 @@ export class ModuleInstance extends InstanceBase<TitanTypes> {
 	}
 	updateVariableDefinitions(): void {
 		UpdateVariableDefinitions(this)
+		// Companion can drop values that arrive with new definitions (playback names went blank after a restart,
+		// 16 Dec): forget what was sent, so the next publish re-sends every value, and send them all again a second
+		// later in case the first lot arrived too soon
+		this.lastVariables = {}
+		if (this.resendTimer) clearTimeout(this.resendTimer)
+		this.resendTimer = setTimeout(() => {
+			this.resendTimer = null
+			this.lastVariables = {}
+			this.publishState()
+		}, 1000)
 	}
 
 	/** Companion's action recorder: console changes the module can see are recorded as actions */

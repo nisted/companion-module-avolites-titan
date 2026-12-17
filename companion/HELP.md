@@ -77,6 +77,8 @@ The playback presets are made from the playbacks the console reports once the mo
 
 **Playback level up/down (Rebel)** moves a playback's level by a step (5% by default) from wherever it is now. Titan does the sum, so it stays in step with the desk even if someone moves the fader there. Titan's WebAPI can't report a playback's level, so this is the way to nudge one.
 
+**Step (%)** takes decimals from 0.01 to 100. For a Grid fader on relative steps, one fader step is `100 / 127` (about 0.79%). Titan's own level steps may be coarser than very small values, so tiny steps might not move the desk.
+
 **Always Refire** is off by default here, so stepping only changes the level and doesn't restart the playback's LTP values.
 
 ### Playback names, pictures and on/off
