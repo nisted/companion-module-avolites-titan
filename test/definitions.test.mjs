@@ -205,12 +205,20 @@ test('Recall macro: a dropdown of the console macros, still typed or an expressi
 	const field = () => m.actions.recallMacro.options.find((o) => o.id === 'un')
 	assert.equal(field().type, 'dropdown')
 	assert.equal(field().allowCustom, true)
-	assert.ok(field().choices.some((c) => c.id === field().default), 'default is a real choice')
+	assert.ok(
+		field().choices.some((c) => c.id === field().default),
+		'default is a real choice',
+	)
 	const { macrosFrom } = await import('../dist/playbacks.js')
 	// as read from Nige's Titan 15.1 on 17 Dec: five macroHandle entries with userNumber.hashCode
 	m.macros = macrosFrom([
 		{ type: 'macroHandle', legend: 'Desk Lamp Off', titanId: 9752, userNumber: { hashCode: 2, userNumbers: [2] } },
-		{ type: 'macroHandle', legend: 'Lamp Off Selected Fixtures', titanId: 9701, userNumber: { hashCode: 1, userNumbers: [1] } },
+		{
+			type: 'macroHandle',
+			legend: 'Lamp Off Selected Fixtures',
+			titanId: 9701,
+			userNumber: { hashCode: 1, userNumbers: [1] },
+		},
 		{ type: 'cueHandle', legend: 'Not a macro', titanId: 5, userNumber: { hashCode: 1, userNumbers: [1] } },
 	])
 	m.updateActions()
@@ -227,9 +235,22 @@ test('Recall macro: a dropdown of the console macros, still typed or an expressi
 	m.sendCommand = async (p) => sent.push(p)
 	await m.actions.recallMacro.callback({ options: { un: '2' } })
 	await m.actions.recallMacro.callback({ options: { un: 7 } })
-	assert.deepEqual(sent, ['script/2/UserMacros/RecallMacro?handle_userNumber=2', 'script/2/UserMacros/RecallMacro?handle_userNumber=7'])
+	assert.deepEqual(sent, [
+		'script/2/UserMacros/RecallMacro?handle_userNumber=2',
+		'script/2/UserMacros/RecallMacro?handle_userNumber=7',
+	])
 	const up = UpgradeScripts[UpgradeScripts.length - 1]
-	const res = up({}, { config: null, actions: [{ actionId: 'recallMacro', options: { un: { value: 5, isExpression: false } } }, { actionId: 'recallMacro', options: { un: { value: '$(x:y)', isExpression: true } } }], feedbacks: [] })
+	const res = up(
+		{},
+		{
+			config: null,
+			actions: [
+				{ actionId: 'recallMacro', options: { un: { value: 5, isExpression: false } } },
+				{ actionId: 'recallMacro', options: { un: { value: '$(x:y)', isExpression: true } } },
+			],
+			feedbacks: [],
+		},
+	)
 	assert.equal(res.updatedActions.length, 1)
 	assert.deepEqual(res.updatedActions[0].options.un, { value: '5', isExpression: false })
 	await m.destroy()
